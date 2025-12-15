@@ -1,0 +1,256 @@
+---
+interface Props {
+    plan: {
+        id: string;
+        name: string;
+        display_name: string;
+        description?: string;
+        price_monthly: number;
+        features: string[];
+        max_clients: number;
+        max_products: number;
+        max_licenses: number;
+    };
+    isCurrentPlan?: boolean;
+    userId?: string;
+}
+
+const { plan, isCurrentPlan = false, userId } = Astro.props;
+
+const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("es-ES", {
+        style: "currency",
+        currency: "EUR",
+    }).format(price);
+};
+
+// Colores según el plan
+const colorSchemes: Record<
+    string,
+    {
+        gradient: string;
+        badge: string;
+        button: string;
+        border: string;
+        icon: string;
+    }
+> = {
+    free: {
+        gradient:
+            "from-blue-500 to-blue-600 dark:from-blue-600 dark:to-blue-700",
+        badge: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700",
+        button: "from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 dark:from-blue-600 dark:to-blue-700 dark:hover:from-blue-700 dark:hover:to-blue-800",
+        border: "border-blue-200 dark:border-blue-800 hover:border-blue-300 dark:hover:border-blue-700",
+        icon: "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400",
+    },
+    professional: {
+        gradient:
+            "from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700",
+        badge: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-300 dark:border-green-700",
+        button: "from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 dark:from-green-600 dark:to-emerald-700 dark:hover:from-green-700 dark:hover:to-emerald-800",
+        border: "border-green-200 dark:border-green-800 hover:border-green-300 dark:hover:border-green-700",
+        icon: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400",
+    },
+    business: {
+        gradient:
+            "from-cyan-500 to-blue-600 dark:from-cyan-600 dark:to-blue-700",
+        badge: "bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-700",
+        button: "from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 dark:from-cyan-600 dark:to-blue-700 dark:hover:from-cyan-700 dark:hover:to-blue-800",
+        border: "border-cyan-200 dark:border-cyan-800 hover:border-cyan-300 dark:hover:border-cyan-700",
+        icon: "bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400",
+    },
+    enterprise: {
+        gradient:
+            "from-purple-500 to-pink-600 dark:from-purple-600 dark:to-pink-700",
+        badge: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700",
+        button: "from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 dark:from-purple-600 dark:to-pink-700 dark:hover:from-purple-700 dark:hover:to-pink-800",
+        border: "border-purple-200 dark:border-purple-800 hover:border-purple-300 dark:hover:border-purple-700",
+        icon: "bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400",
+    },
+};
+
+const colors = colorSchemes[plan.name.toLowerCase()] || colorSchemes.free;
+---
+
+<div
+    class={`group relative bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-2xl dark:shadow-gray-900/50 transition-all duration-300 p-8 border-2 ${colors.border} ${isCurrentPlan ? "ring-4 ring-offset-2 ring-offset-gray-50 dark:ring-offset-gray-900 ring-primary-500 scale-105" : "hover:scale-105"} hover:-translate-y-1 animate-slide-up`}
+>
+    <!-- Badge de Plan Actual -->
+    {
+        isCurrentPlan && (
+            <div class="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                <span
+                    class={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold border-2 ${colors.badge} shadow-md`}
+                >
+                    <svg
+                        class="w-4 h-4 mr-1.5"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                    >
+                        <path
+                            fill-rule="evenodd"
+                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                            clip-rule="evenodd"
+                        />
+                    </svg>
+                    Plan Actual
+                </span>
+            </div>
+        )
+    }
+
+    <!-- Icono del Plan -->
+    <div class="flex justify-center mb-6">
+        <div
+            class={`w-16 h-16 ${colors.icon} rounded-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform duration-300`}
+        >
+            <svg
+                class="w-8 h-8"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+            >
+                {
+                    plan.name === "free" && (
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"
+                        />
+                    )
+                }
+                {
+                    plan.name === "professional" && (
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                        />
+                    )
+                }
+                {
+                    plan.name === "business" && (
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M13 10h8m0 0l-4-4m4 4l-4 4M5 20h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v11a2 2 0 002 2z"
+                        />
+                    )
+                }
+                {
+                    plan.name === "enterprise" && (
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                        />
+                    )
+                }
+            </svg>
+        </div>
+    </div>
+
+    <!-- Nombre del Plan -->
+    <h3
+        class="text-2xl font-bold text-gray-900 dark:text-white text-center mb-2"
+    >
+        {plan.display_name}
+    </h3>
+
+    <!-- Descripción -->
+    {
+        plan.description && (
+            <p class="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
+                {plan.description}
+            </p>
+        )
+    }
+
+    <!-- Precio -->
+    <div class="text-center mb-8">
+        <div class="flex items-baseline justify-center">
+            <span class="text-5xl font-bold text-gray-900 dark:text-white">
+                {formatPrice(plan.price_monthly).split(",")[0]}
+            </span>
+            <span
+                class="text-2xl font-semibold text-gray-500 dark:text-gray-400 ml-1"
+            >
+                ,{formatPrice(plan.price_monthly).split(",")[1] || "00"}
+            </span>
+        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">por mes</p>
+    </div>
+
+    <!-- Características -->
+    <div class="space-y-4 mb-8">
+        <div class="border-t border-gray-200 dark:border-gray-700 pt-6">
+            <h4
+                class="text-sm font-semibold text-gray-900 dark:text-white mb-4 uppercase tracking-wide"
+            >
+                Incluye:
+            </h4>
+            <ul class="space-y-3">
+                {
+                    Object.entries(plan.features || {})
+                        .filter(([_, value]) => value === true || (typeof value === 'string' && value))
+                        .map(([key, value]: [string, any]) => {
+                            // Formatear el nombre de la clave
+                            const displayName = key
+                                .replace(/_/g, ' ')
+                                .split(' ')
+                                .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
+                                .join(' ');
+                            
+                            return (
+                                <li class="flex items-start">
+                                    <svg
+                                        class="w-5 h-5 text-green-500 dark:text-green-400 mr-3 mt-0.5 flex-shrink-0"
+                                        fill="currentColor"
+                                        viewBox="0 0 20 20"
+                                    >
+                                        <path
+                                            fill-rule="evenodd"
+                                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                            clip-rule="evenodd"
+                                        />
+                                    </svg>
+                                    <span class="text-sm text-gray-700 dark:text-gray-300">
+                                        {typeof value === 'string' ? `${displayName}: ${value}` : displayName}
+                                    </span>
+                                </li>
+                            );
+                        })
+                }
+            </ul>
+        </div>
+    </div>
+
+    <!-- Botón de Acción -->
+    <div class="mt-auto">
+        {
+            isCurrentPlan ? (
+                <button
+                    disabled
+                    class="w-full px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-xl font-semibold cursor-not-allowed"
+                >
+                    Plan Activo
+                </button>
+            ) : (
+                <form method="POST" action="/api/subscriptions/subscribe">
+                    <input type="hidden" name="plan_id" value={plan.id} />
+                    <input type="hidden" name="user_id" value={userId} />
+                    <button
+                        type="submit"
+                        class={`w-full px-6 py-3 bg-gradient-to-r ${colors.button} text-white rounded-xl font-semibold shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200`}
+                    >
+                        Suscribirse Ahora
+                    </button>
+                </form>
+            )
+        }
+    </div>
+</div>

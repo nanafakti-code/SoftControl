@@ -1,0 +1,199 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import { getProductById, updateProduct } from "../../lib/supabase";
+import { sendProductUpdateEmailToAdmin } from "../../lib/email";
+
+const productId = Astro.url.searchParams.get("id");
+
+if (!productId) {
+    return Astro.redirect("/products");
+}
+
+let product: any = null;
+let errorMessage = "";
+let successMessage = "";
+
+try {
+    product = await getProductById(productId);
+} catch (error) {
+    console.error("Error fetching product:", error);
+    return Astro.redirect("/products");
+}
+
+if (Astro.request.method === "POST") {
+    try {
+        const formData = await Astro.request.formData();
+        const name = formData.get("name")?.toString();
+        const description = formData.get("description")?.toString();
+        const price_one_payment = formData.get("price_one_payment")?.toString();
+        const price_subscription = formData
+            .get("price_subscription")
+            ?.toString();
+
+        if (!name) {
+            errorMessage = "El nombre del producto es obligatorio";
+        } else {
+            await updateProduct(productId, {
+                name,
+                description: description || undefined,
+                price_one_payment: price_one_payment
+                    ? parseFloat(price_one_payment)
+                    : undefined,
+                price_subscription: price_subscription
+                    ? parseFloat(price_subscription)
+                    : undefined,
+            });
+
+            successMessage = "Producto actualizado exitosamente";
+            
+            // Recargar datos
+            product = await getProductById(productId);
+
+            // Enviar correo al administrador en background
+            const adminEmail = "softcontrolcrm@gmail.com";
+            sendProductUpdateEmailToAdmin(
+                adminEmail,
+                name,
+                productId,
+                description || undefined,
+                price_one_payment ? parseFloat(price_one_payment) : undefined,
+                price_subscription ? parseFloat(price_subscription) : undefined
+            ).catch((emailError) => {
+                console.error("Error al enviar correo al admin:", emailError);
+            });
+        }
+    } catch (error) {
+        console.error("Error updating product:", error);
+        errorMessage =
+            "Error al actualizar el producto. Por favor, intenta de nuevo.";
+    }
+}
+---
+
+<DashboardLayout title="Editar Producto - Mini CRM">
+    <div class="max-w-2xl mx-auto space-y-6">
+        <!-- Header -->
+        <div class="flex items-center space-x-4">
+            <a
+                href="/products"
+                class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+            >
+                <svg
+                    class="w-6 h-6 text-gray-600 dark:text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+                    Editar Producto
+                </h1>
+                <p class="text-gray-600 dark:text-gray-400 mt-1">
+                    Actualiza la información del producto
+                </p>
+            </div>
+        </div>
+
+        {
+            errorMessage && (
+                <div class="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                    <p class="text-sm text-red-600 dark:text-red-400 font-medium">
+                        {errorMessage}
+                    </p>
+                </div>
+            )
+        }
+
+        {
+            successMessage && (
+                <div class="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                    <p class="text-sm text-green-600 dark:text-green-400 font-medium">
+                        {successMessage}
+                    </p>
+                </div>
+            )
+        }
+
+        <!-- Form Card -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-8 border border-gray-100 dark:border-gray-700">
+            <form method="POST" class="space-y-6">
+                <div>
+                    <label for="name" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        Nombre del Producto <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        required
+                        class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-green-500 dark:focus:ring-green-400 focus:border-green-500 dark:focus:border-green-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                        value={product.name}
+                    />
+                </div>
+
+                <div>
+                    <label for="description" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        Descripción
+                    </label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="4"
+                        class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-green-500 dark:focus:ring-green-400 focus:border-green-500 dark:focus:border-green-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                    >{product.description || ""}</textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="price_one_payment" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                            Precio Pago Único (€)
+                        </label>
+                        <input
+                            type="number"
+                            id="price_one_payment"
+                            name="price_one_payment"
+                            step="0.01"
+                            min="0"
+                            class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                            value={product.price_one_payment || ""}
+                        />
+                    </div>
+
+                    <div>
+                        <label for="price_subscription" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                            Precio Suscripción Mensual (€)
+                        </label>
+                        <input
+                            type="number"
+                            id="price_subscription"
+                            name="price_subscription"
+                            step="0.01"
+                            min="0"
+                            class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 dark:focus:ring-purple-400 focus:border-purple-500 dark:focus:border-purple-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                            value={product.price_subscription || ""}
+                        />
+                    </div>
+                </div>
+
+                <div class="flex gap-3 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <button type="submit" class="flex-1 bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-800 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5">
+                        Guardar Cambios
+                    </button>
+                    <a
+                        href="/products"
+                        class="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold py-3 px-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 text-center"
+                    >
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</DashboardLayout>

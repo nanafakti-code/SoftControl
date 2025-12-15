@@ -1,0 +1,130 @@
+---
+interface Props {
+    license: {
+        id: string;
+        type: string;
+        start_date: string;
+        end_date?: string;
+        status: string;
+        client?: {
+            id: string;
+            name: string;
+            email: string;
+            company?: string;
+        };
+        product?: {
+            id: string;
+            name: string;
+            price_one_payment?: number;
+            price_subscription?: number;
+        };
+    };
+}
+
+const { license } = Astro.props;
+
+const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("es-ES", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+    });
+};
+
+const getStatusBadge = (status: string) => {
+    switch (status) {
+        case "activa":
+            return "badge badge-success";
+        case "inactiva":
+            return "badge badge-danger";
+        case "pendiente_pago":
+            return "badge badge-warning";
+        default:
+            return "badge";
+    }
+};
+
+const getStatusText = (status: string) => {
+    switch (status) {
+        case "activa":
+            return "Activa";
+        case "inactiva":
+            return "Inactiva";
+        case "pendiente_pago":
+            return "Pendiente de Pago";
+        default:
+            return status;
+    }
+};
+---
+
+<div class="bg-white dark:bg-gray-800 rounded-xl shadow-md dark:shadow-gray-900/50 p-6 hover:shadow-lg dark:hover:shadow-gray-900/70 transition-all duration-300 hover:scale-105 hover:-translate-y-1 animate-scale-in">
+    <div class="flex justify-between items-start mb-4">
+        <div class="flex-1">
+            <div class="flex items-center gap-2 mb-2">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white">
+                    {license.product?.name || "Producto"}
+                </h3>
+                <span class={getStatusBadge(license.status)}>
+                    {getStatusText(license.status)}
+                </span>
+            </div>
+            {
+                license.client && (
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                        Cliente:{" "}
+                        <span class="font-medium text-gray-900 dark:text-white">{license.client.name}</span>
+                        {license.client.company &&
+                            ` - ${license.client.company}`}
+                    </p>
+                )
+            }
+        </div>
+    </div>
+
+    <div class="space-y-2 mb-4">
+        <div class="flex items-center justify-between text-sm">
+            <span class="text-gray-600 dark:text-gray-400">Tipo:</span>
+            <span class="font-medium text-gray-900 dark:text-white capitalize"
+                >{license.type.replace("_", " ")}</span
+            >
+        </div>
+
+        <div class="flex items-center justify-between text-sm">
+            <span class="text-gray-600 dark:text-gray-400">Fecha Inicio:</span>
+            <span class="font-medium text-gray-900 dark:text-white"
+                >{formatDate(license.start_date)}</span
+            >
+        </div>
+
+        {
+            license.end_date && (
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-600 dark:text-gray-400">Fecha Fin:</span>
+                    <span class="font-medium text-gray-900 dark:text-white">
+                        {formatDate(license.end_date)}
+                    </span>
+                </div>
+            )
+        }
+    </div>
+
+    {
+        license.client && (
+            <div class="pt-4 border-t border-gray-200 dark:border-gray-700 flex gap-2">
+                <a
+                    href={`/licenses/edit?id=${license.id}`}
+                    class="flex-1 text-center px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800 text-white text-sm font-semibold rounded-lg transition-all duration-200"
+                >
+                    Editar
+                </a>
+                <a
+                    href={`/clients/details?id=${license.client.id}`}
+                    class="flex-1 text-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
+                >
+                    Ver detalles →
+                </a>
+            </div>
+        )
+    }
+</div>

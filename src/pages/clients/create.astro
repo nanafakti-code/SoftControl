@@ -1,0 +1,271 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import {
+    createClient,
+    getUser,
+    getSubscriptionLimits,
+    getStatistics,
+} from "../../lib/supabase";
+import { sendClientWelcomeEmail } from "../../lib/email";
+
+let errorMessage = "";
+let successMessage = "";
+let limitReached = false;
+let currentPlan = "";
+let currentCount = 0;
+let maxAllowed = 0;
+
+// Verificar límites antes de mostrar el formulario
+let user: any = null;
+try {
+    user = await getUser();
+
+    if (user) {
+        const limits = await getSubscriptionLimits(user.id);
+        const stats = await getStatistics();
+
+        currentPlan = limits.plan_name;
+        currentCount = stats.totalClients;
+        maxAllowed = limits.max_clients;
+
+        // Verificar si ya alcanzó el límite
+        if (currentCount >= maxAllowed) {
+            limitReached = true;
+        }
+    }
+} catch (error) {
+    console.error("Error checking limits:", error);
+}
+
+if (Astro.request.method === "POST") {
+    try {
+        // Verificar límites nuevamente antes de crear
+        if (user) {
+            const limits = await getSubscriptionLimits(user.id);
+            const stats = await getStatistics();
+
+            if (stats.totalClients >= limits.max_clients) {
+                errorMessage = `Has alcanzado el límite de ${limits.max_clients} clientes de tu plan ${limits.plan_name}. Actualiza tu plan para crear más clientes.`;
+            } else {
+                const formData = await Astro.request.formData();
+                const name = formData.get("name")?.toString();
+                const email = formData.get("email")?.toString();
+                const phone = formData.get("phone")?.toString();
+                const company = formData.get("company")?.toString();
+
+                if (!name || !email) {
+                    errorMessage = "El nombre y el email son obligatorios";
+                } else {
+                    await createClient({
+                        name,
+                        email,
+                        phone: phone || undefined,
+                        company: company || undefined,
+                    });
+
+                    // Enviar correo de bienvenida en background (sin esperar)
+                    sendClientWelcomeEmail(email, name, company || "SoftControl CRM").catch((emailError) => {
+                        console.error(
+                            "Error al enviar correo de bienvenida:",
+                            emailError,
+                        );
+                    });
+
+                    return Astro.redirect("/clients");
+                }
+            }
+        }
+    } catch (error) {
+        console.error("Error creating client:", error);
+        errorMessage =
+            "Error al crear el cliente. Por favor, intenta de nuevo.";
+    }
+}
+---
+
+<DashboardLayout title="Crear Cliente - Mini CRM">
+    <div class="max-w-2xl mx-auto space-y-6">
+        <!-- Header -->
+        <div class="flex items-center space-x-4">
+            <a
+                href="/clients"
+                class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+            >
+                <svg
+                    class="w-6 h-6 text-gray-600 dark:text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+                    Crear Nuevo Cliente
+                </h1>
+                <p class="text-gray-600 dark:text-gray-400 mt-1">
+                    Completa la información del cliente
+                </p>
+            </div>
+        </div>
+
+        {
+            limitReached && (
+                <div class="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 border-2 border-orange-300 dark:border-orange-700 rounded-2xl p-6 animate-slide-up">
+                    <div class="flex items-start space-x-4">
+                        <div class="w-12 h-12 bg-orange-500 dark:bg-orange-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <svg
+                                class="w-6 h-6 text-white"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                            >
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                                    clip-rule="evenodd"
+                                />
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">
+                                Límite de Clientes Alcanzado
+                            </h3>
+                            <p class="text-gray-700 dark:text-gray-300 mb-4">
+                                Has alcanzado el límite de{" "}
+                                <strong>{maxAllowed} clientes</strong> de tu
+                                plan <strong>{currentPlan}</strong>. Actualmente
+                                tienes <strong>{currentCount} clientes</strong>{" "}
+                                registrados.
+                            </p>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4">
+                                Para crear más clientes, necesitas actualizar tu
+                                plan de suscripción.
+                            </p>
+                            <div class="flex gap-3">
+                                <a
+                                    href="/pricing"
+                                    class="px-6 py-2.5 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white rounded-xl font-semibold shadow-md hover:shadow-lg transition-all duration-200"
+                                >
+                                    Ver Planes
+                                </a>
+                                <a
+                                    href="/clients"
+                                    class="px-6 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200"
+                                >
+                                    Volver a Clientes
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )
+        }
+
+        {
+            errorMessage && (
+                <div class="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                    <p class="text-sm text-red-600 dark:text-red-400 font-medium">
+                        {errorMessage}
+                    </p>
+                </div>
+            )
+        }
+
+        <!-- Form Card -->
+        {
+            !limitReached && (
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-8 border border-gray-100 dark:border-gray-700">
+                    <form method="POST" class="space-y-6">
+                        <div>
+                            <label
+                                for="name"
+                                class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                            >
+                                Nombre Completo{" "}
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="name"
+                                name="name"
+                                required
+                                class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                placeholder="Juan Pérez"
+                            />
+                        </div>
+
+                        <div>
+                            <label
+                                for="email"
+                                class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                            >
+                                Correo Electrónico{" "}
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input
+                                type="email"
+                                id="email"
+                                name="email"
+                                required
+                                class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                placeholder="juan@ejemplo.com"
+                            />
+                        </div>
+
+                        <div>
+                            <label
+                                for="phone"
+                                class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                            >
+                                Teléfono
+                            </label>
+                            <input
+                                type="tel"
+                                id="phone"
+                                name="phone"
+                                class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-green-500 dark:focus:ring-green-400 focus:border-green-500 dark:focus:border-green-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                placeholder="+34 600 000 000"
+                            />
+                        </div>
+
+                        <div>
+                            <label
+                                for="company"
+                                class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                            >
+                                Empresa
+                            </label>
+                            <input
+                                type="text"
+                                id="company"
+                                name="company"
+                                class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 dark:focus:ring-purple-400 focus:border-purple-500 dark:focus:border-purple-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                placeholder="Nombre de la empresa"
+                            />
+                        </div>
+
+                        <div class="flex gap-3 pt-6 border-t border-gray-200 dark:border-gray-700">
+                            <button
+                                type="submit"
+                                class="flex-1 bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5"
+                            >
+                                Crear Cliente
+                            </button>
+                            <a
+                                href="/clients"
+                                class="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold py-3 px-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 text-center"
+                            >
+                                Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            )
+        }
+    </div>
+</DashboardLayout>

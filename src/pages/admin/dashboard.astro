@@ -1,0 +1,254 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import { getUser, getUserRole, getGlobalStatistics, getAllCompanies, getCompanySalesData, getClients } from "../../lib/supabase";
+
+let user: any = null;
+let userRole: string | null = null;
+let stats = {
+    totalClients: 0,
+    totalProducts: 0,
+    activeLicenses: 0,
+    activeSubscriptions: 0,
+};
+let companies: any[] = [];
+let salesData: any[] = [];
+let clients: any[] = [];
+let error = "";
+
+try {
+    user = await getUser();
+
+    if (!user) {
+        return Astro.redirect("/login");
+    }
+
+    userRole = await getUserRole(user.id);
+
+    // Solo SuperAdmin y Staff pueden acceder
+    if (userRole !== 'superadmin' && userRole !== 'staff') {
+        return Astro.redirect("/dashboard");
+    }
+
+    const [globalStats, allCompanies, sales, allClients] = await Promise.all([
+        getGlobalStatistics(),
+        getAllCompanies(),
+        getCompanySalesData(),
+        getClients()
+    ]);
+
+    if (globalStats) stats = globalStats;
+    if (allCompanies && Array.isArray(allCompanies)) companies = allCompanies;
+    if (sales && Array.isArray(sales)) salesData = sales;
+    if (allClients && Array.isArray(allClients)) clients = allClients;
+} catch (err) {
+    console.error("Error loading admin dashboard:", err);
+    error = "Error al cargar los datos";
+}
+
+// Agrupar datos por plan - validar que salesData existe
+const statsByPlan = (salesData && Array.isArray(salesData)) ? salesData.reduce((acc: any, item: any) => {
+    const planName = item?.plan?.display_name || 'Desconocido';
+    if (!acc[planName]) {
+        acc[planName] = {
+            name: planName,
+            count: 0,
+            revenue: 0,
+        };
+    }
+    acc[planName].count++;
+    acc[planName].revenue += item?.plan?.price_monthly || 0;
+    return acc;
+}, {}) : {};
+
+const planStats = Object.values(statsByPlan);
+
+// Agrupar datos por empresa - validar que companies existe
+const companiesSalesData = (companies && Array.isArray(companies)) ? companies.map((company: any) => {
+    const subscription = (salesData && Array.isArray(salesData)) ? salesData.find((s: any) => s.user_id === company.id) : null;
+    return {
+        ...company,
+        planName: subscription?.plan?.display_name || "Sin plan",
+        planPrice: subscription?.plan?.price_monthly || 0,
+        subscriptionStatus: subscription?.status || "inactivo",
+        startedAt: subscription?.started_at || null,
+    };
+}) : [];
+---
+
+<DashboardLayout title="Admin Dashboard - Mini CRM">
+    <div class="space-y-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-4xl font-bold text-gray-900 dark:text-white">
+                    Dashboard Administrativo
+                </h1>
+                <p class="text-gray-600 dark:text-gray-400 mt-1">
+                    Gestión centralizada de todas las empresas
+                </p>
+            </div>
+            {
+                userRole === 'superadmin' && (
+                    <a
+                        href="/admin/users"
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
+                    >
+                        <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                        </svg>
+                        Gestionar Usuarios
+                    </a>
+                )
+            }
+        </div>
+
+        {
+            error && (
+                <div class="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                    <p class="text-sm text-red-600 dark:text-red-400">{error}</p>
+                </div>
+            )
+        }
+
+        <!-- Global Statistics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Total Companies -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-6 border border-gray-100 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 dark:text-gray-400 text-sm font-medium">Total Empresas</p>
+                        <p class="text-3xl font-bold text-gray-900 dark:text-white mt-2">{stats.totalClients}</p>
+                    </div>
+                    <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5.5m0 0H9m0 0h-.5m.5 0a2.5 2.5 0 100-5 2.5 2.5 0 000 5z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Suscripciones Activas -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-6 border border-gray-100 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 dark:text-gray-400 text-sm font-medium">Suscripciones Activas</p>
+                        <p class="text-3xl font-bold text-gray-900 dark:text-white mt-2">{stats.activeSubscriptions}</p>
+                    </div>
+                    <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-xl flex items-center justify-center shadow-lg">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tasa de Conversión -->
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-6 border border-gray-100 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 dark:text-gray-400 text-sm font-medium">Tasa de Conversión</p>
+                        <p class="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+                            {stats.totalClients > 0 ? ((stats.activeSubscriptions / stats.totalClients) * 100).toFixed(1) : 0}%
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7H7v10h6V7z M13 7V5a2 2 0 012 2v4h4a2 2 0 012-2v-4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sales by Plan -->
+        {
+            planStats.length > 0 && (
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-8 border border-gray-100 dark:border-gray-700">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Distribución de Planes</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {planStats.map((plan: any) => (
+                            <div class="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-600 rounded-xl p-4 border border-gray-200 dark:border-gray-600">
+                                <p class="text-gray-600 dark:text-gray-300 text-sm font-medium">{plan.name}</p>
+                                <p class="text-2xl font-bold text-gray-900 dark:text-white mt-1">{plan.count}</p>
+                                <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">
+                                    Ingresos: {new Intl.NumberFormat("es-ES", {
+                                        style: "currency",
+                                        currency: "EUR",
+                                    }).format(plan.revenue)}/mes
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )
+        }
+
+        <!-- Clients Table -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-8 border border-gray-100 dark:border-gray-700">
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Usuarios (Empresas)</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-gray-200 dark:border-gray-700">
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Nombre</th>
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Email</th>
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Rol</th>
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Creado</th>
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Estado</th>
+                            <th class="text-left py-4 px-4 font-semibold text-gray-900 dark:text-white">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {clients && Array.isArray(clients) && clients.length > 0
+                            ? clients.map((client: any) => (
+                            <tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                                <td class="py-4 px-4">
+                                    <p class="font-medium text-gray-900 dark:text-white">{client.name}</p>
+                                </td>
+                                <td class="py-4 px-4 text-gray-600 dark:text-gray-400 text-sm">{client.email}</td>
+                                <td class="py-4 px-4">
+                                    <span class={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
+                                        client.role === 'empresa' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                                        'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
+                                    }`}>
+                                        {client.role === 'empresa' ? 'Empresa' : 'Usuario'}
+                                    </span>
+                                </td>
+                                <td class="py-4 px-4 text-gray-600 dark:text-gray-400 text-sm">
+                                    {client.created_at
+                                        ? new Date(client.created_at).toLocaleDateString("es-ES")
+                                        : "-"}
+                                </td>
+                                <td class="py-4 px-4">
+                                    <span class={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
+                                        client.is_active
+                                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                                            : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                                    }`}>
+                                        {client.is_active ? 'Activo' : 'Inactivo'}
+                                    </span>
+                                </td>
+                                <td class="py-4 px-4">
+                                    <a
+                                        href={`/admin/company/${client.id}`}
+                                        class="inline-block px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors"
+                                    >
+                                        Ver Detalles
+                                    </a>
+                                </td>
+                            </tr>
+                        ))
+                            : (
+                                <tr>
+                                    <td colspan="6" class="py-8 px-4 text-center text-gray-500 dark:text-gray-400">
+                                        No hay usuarios registrados
+                                    </td>
+                                </tr>
+                            )
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</DashboardLayout>

@@ -1,0 +1,181 @@
+---
+interface Props {
+    product: {
+        id: string;
+        name: string;
+        description?: string;
+        price_one_payment?: number;
+        price_subscription?: number;
+    };
+}
+
+const { product } = Astro.props;
+
+const formatPrice = (price?: number) => {
+    if (!price) return "N/A";
+    return new Intl.NumberFormat("es-ES", {
+        style: "currency",
+        currency: "EUR",
+    }).format(price);
+};
+---
+
+<div
+    class="group bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-2xl dark:shadow-gray-900/50 transition-all duration-300 p-6 border border-gray-100 dark:border-gray-700 hover:border-green-300 dark:hover:border-green-600 hover:scale-105 hover:-translate-y-1 animate-slide-up"
+>
+    <div class="flex justify-between items-start mb-5">
+        <div class="flex-1">
+            <h3
+                class="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors"
+            >
+                {product.name}
+            </h3>
+            {
+                product.description && (
+                    <p class="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        {product.description}
+                    </p>
+                )
+            }
+        </div>
+        <div
+            class="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 rounded-xl flex items-center justify-center shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300"
+        >
+            <svg
+                class="w-7 h-7 text-white"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                ></path>
+            </svg>
+        </div>
+    </div>
+
+    <div class="space-y-3 mb-5">
+        <div
+            class="bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 rounded-xl p-4 border-2 border-blue-200 dark:border-blue-800 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
+        >
+            <div class="flex items-center justify-between">
+                <div>
+                    <p
+                        class="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1 uppercase tracking-wide"
+                    >
+                        Pago Único
+                    </p>
+                    <p
+                        class="text-3xl font-bold text-blue-700 dark:text-blue-300"
+                    >
+                        {formatPrice(product.price_one_payment)}
+                    </p>
+                </div>
+                <div
+                    class="w-12 h-12 bg-blue-200 dark:bg-blue-800/50 rounded-lg flex items-center justify-center"
+                >
+                    <svg
+                        class="w-6 h-6 text-blue-700 dark:text-blue-300"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        ></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <div
+            class="bg-gradient-to-r from-purple-50 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-xl p-4 border-2 border-purple-200 dark:border-purple-800 hover:border-purple-300 dark:hover:border-purple-700 transition-colors"
+        >
+            <div class="flex items-center justify-between">
+                <div>
+                    <p
+                        class="text-xs font-semibold text-purple-600 dark:text-purple-400 mb-1 uppercase tracking-wide"
+                    >
+                        Suscripción Mensual
+                    </p>
+                    <p
+                        class="text-3xl font-bold text-purple-700 dark:text-purple-300"
+                    >
+                        {formatPrice(product.price_subscription)}
+                    </p>
+                </div>
+                <div
+                    class="w-12 h-12 bg-purple-200 dark:bg-purple-800/50 rounded-lg flex items-center justify-center"
+                >
+                    <svg
+                        class="w-6 h-6 text-purple-700 dark:text-purple-300"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                        ></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
+        <a
+            href={`/products/edit?id=${product.id}`}
+            class="flex-1 text-center px-4 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 text-white rounded-xl hover:from-green-600 hover:to-emerald-700 dark:hover:from-green-700 dark:hover:to-emerald-800 transition-all duration-200 text-sm font-semibold shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+        >
+            Editar
+        </a>
+        <button
+            type="button"
+            data-delete-id={product.id}
+            data-delete-name={product.name}
+            data-delete-type="product"
+            class="flex-1 px-4 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100 dark:hover:bg-red-900/30 transition-all duration-200 text-sm font-semibold border-2 border-red-200 dark:border-red-800 hover:border-red-300 dark:hover:border-red-700 transform hover:-translate-y-0.5 delete-btn"
+        >
+            Eliminar
+        </button>
+    </div>
+</div>
+
+<script>
+    // Manejador de botones de eliminar en ProductCard
+    document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        if (target.classList.contains('delete-btn') && target.dataset.deleteType === 'product') {
+            const id = target.dataset.deleteId;
+            const name = target.dataset.deleteName;
+            
+            (window as any).openDeleteModal(
+                'Eliminar Producto',
+                '¿Está seguro de que desea eliminar este producto? Esta acción no se puede deshacer.',
+                name,
+                () => {
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '/api/products/delete';
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'id';
+                    input.value = id;
+                    form.appendChild(input);
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            );
+        }
+    });
+</script>
+</div>

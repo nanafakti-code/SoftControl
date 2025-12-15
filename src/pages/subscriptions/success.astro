@@ -1,0 +1,262 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import Stripe from 'stripe';
+import { getUser, getUserSubscription, createUserSubscription, updateUserSubscription, getSubscriptionPlans } from "../../lib/supabase";
+import { sendSubscriptionConfirmationEmail } from "../../lib/email";
+
+let user: any = null;
+let subscription: any = null;
+let error: string | null = null;
+
+try {
+    user = await getUser();
+
+    if (!user) {
+        return Astro.redirect("/login");
+    }
+
+    // Obtener session_id del URL
+    const url = new URL(Astro.request.url);
+    const sessionId = url.searchParams.get('session_id');
+
+    if (sessionId) {
+        // Inicializar cliente de Stripe
+        const stripe = new Stripe(import.meta.env.STRIPE_SECRET_KEY);
+
+        // Obtener datos de la sesión de Stripe
+        const stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
+
+        // Extraer planId y userId del metadata
+        const planId = stripeSession.metadata?.plan_id;
+        const stripeUserId = stripeSession.metadata?.user_id;
+
+        if (planId && stripeUserId === user.id) {
+            // Verificar si ya existe una suscripción
+            const existingSubscription = await getUserSubscription(user.id);
+
+            if (!existingSubscription) {
+                // Crear nueva suscripción si no existe
+                const subscriptionPayload: any = {
+                    user_id: user.id,
+                    plan_id: planId,
+                    status: 'active',
+                };
+                
+                if (stripeSession.subscription) {
+                    subscriptionPayload.stripe_subscription_id = stripeSession.subscription;
+                }
+                if (stripeSession.customer) {
+                    subscriptionPayload.stripe_customer_id = stripeSession.customer;
+                }
+                if (stripeSession.amount_total) {
+                    subscriptionPayload.amount_paid = stripeSession.amount_total / 100;
+                }
+
+                subscription = await createUserSubscription(subscriptionPayload);
+            } else {
+                // Actualizar suscripción existente con el nuevo plan
+                const subscriptionPayload: any = {
+                    plan_id: planId,
+                    status: 'active',
+                };
+                
+                if (stripeSession.subscription) {
+                    subscriptionPayload.stripe_subscription_id = stripeSession.subscription;
+                }
+                if (stripeSession.customer) {
+                    subscriptionPayload.stripe_customer_id = stripeSession.customer;
+                }
+                if (stripeSession.amount_total) {
+                    subscriptionPayload.amount_paid = stripeSession.amount_total / 100;
+                }
+
+                subscription = await updateUserSubscription(existingSubscription.id, subscriptionPayload);
+            }
+
+            // Enviar correo de confirmación de suscripción
+            try {
+                const plans = await getSubscriptionPlans();
+                const selectedPlan = plans.find((p: any) => p.id === planId);
+
+                if (selectedPlan && user.email) {
+                    await sendSubscriptionConfirmationEmail(
+                        user.email,
+                        user.user_metadata?.full_name || user.email,
+                        selectedPlan.display_name,
+                        selectedPlan.price_monthly,
+                        'mensual'
+                    );
+                    console.log(`✅ Correo de confirmación de suscripción enviado a ${user.email}`);
+                }
+            } catch (emailError) {
+                console.error(`⚠️ Error al enviar correo de suscripción: ${emailError}`);
+                // No interrumpimos el flujo si falla el correo
+            }
+        }
+    } else {
+        // Si no hay session_id, obtener suscripción actual
+        subscription = await getUserSubscription(user.id);
+    }
+} catch (e) {
+    console.error("Error loading subscription:", e);
+    error = e instanceof Error ? e.message : "Error desconocido";
+}
+---
+
+<DashboardLayout title="¡Suscripción Exitosa! - SoftControl">
+    <div class="max-w-2xl mx-auto text-center space-y-8 py-12">
+        <!-- Icono de Éxito -->
+        <div class="flex justify-center animate-scale-in">
+            <div
+                class="w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 rounded-full flex items-center justify-center shadow-2xl"
+            >
+                <svg
+                    class="w-12 h-12 text-white"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="3"
+                        d="M5 13l4 4L19 7"></path>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Mensaje de Éxito -->
+        <div class="animate-slide-up delay-100">
+            <h1
+                class="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4"
+            >
+                ¡Suscripción Exitosa!
+            </h1>
+            <p class="text-lg text-gray-600 dark:text-gray-400">
+                Tu suscripción ha sido activada correctamente
+            </p>
+        </div>
+
+        {error && (
+            <div class="bg-red-50 dark:bg-red-900/20 rounded-2xl p-6 border border-red-200 dark:border-red-800">
+                <p class="text-red-600 dark:text-red-400">
+                    ⚠️ {error}
+                </p>
+            </div>
+        )}
+
+        <!-- Plan Seleccionado -->
+        {
+            subscription && (
+                <div class="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-2xl p-8 border-2 border-green-200 dark:border-green-800 animate-slide-up delay-200">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                        {subscription.plan.display_name}
+                    </h2>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">
+                        {subscription.plan.description}
+                    </p>
+                    <div class="text-3xl font-bold text-green-600 dark:text-green-400">
+                        {new Intl.NumberFormat("es-ES", {
+                            style: "currency",
+                            currency: "EUR",
+                        }).format(subscription.plan.price_monthly)}
+                        <span class="text-lg font-normal text-gray-600 dark:text-gray-400">
+                            /mes
+                        </span>
+                    </div>
+                </div>
+            )
+        }
+
+        <!-- Características Desbloqueadas -->
+        <div
+            class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:shadow-gray-900/50 p-8 border border-gray-100 dark:border-gray-700 animate-slide-up delay-300"
+        >
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-6">
+                🎉 Características Desbloqueadas
+            </h3>
+            {
+                subscription && (
+                    <ul class="space-y-3 text-left">
+                        {Object.entries(subscription.plan.features || {})
+                            .filter(([_, value]) => value === true || (typeof value === 'string' && value))
+                            .map(([key, value]: [string, any]) => {
+                                const displayName = key
+                                    .replace(/_/g, ' ')
+                                    .split(' ')
+                                    .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
+                                    .join(' ');
+                                return (
+                                    <li class="flex items-start">
+                                        <svg
+                                            class="w-5 h-5 text-green-500 dark:text-green-400 mr-3 mt-0.5 flex-shrink-0"
+                                            fill="currentColor"
+                                            viewBox="0 0 20 20"
+                                        >
+                                            <path
+                                                fill-rule="evenodd"
+                                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                                clip-rule="evenodd"
+                                            />
+                                        </svg>
+                                        <span class="text-gray-700 dark:text-gray-300">
+                                            {typeof value === 'string' ? `${displayName}: ${value}` : displayName}
+                                        </span>
+                                    </li>
+                                );
+                            })
+                        }
+                    </ul>
+                )
+            }
+        </div>
+
+        <!-- Acciones -->
+        <div class="space-y-4 animate-slide-up delay-400">
+            <a
+                href="/dashboard"
+                class="inline-block w-full md:w-auto px-8 py-3 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white rounded-xl font-semibold shadow-md hover:shadow-lg transition-all duration-200"
+            >
+                Ir al Dashboard
+            </a>
+            <div>
+                <a
+                    href="/subscriptions/manage"
+                    class="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-semibold"
+                >
+                    Gestionar mi suscripción
+                </a>
+            </div>
+        </div>
+
+        <!-- Información Adicional -->
+        <div
+            class="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800 animate-slide-up delay-500"
+        >
+            <div class="flex items-start space-x-3">
+                <svg
+                    class="w-6 h-6 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                >
+                    <path
+                        fill-rule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                        clip-rule="evenodd"></path>
+                </svg>
+                <div class="text-left">
+                    <h4
+                        class="font-semibold text-blue-900 dark:text-blue-300 mb-1"
+                    >
+                        ¿Qué sigue?
+                    </h4>
+                    <p class="text-sm text-blue-700 dark:text-blue-400">
+                        Tu suscripción se renovará automáticamente cada mes.
+                        Puedes cambiar o cancelar tu plan en cualquier momento
+                        desde la página de gestión.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</DashboardLayout>

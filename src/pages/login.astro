@@ -1,0 +1,492 @@
+---
+import "../styles/global.css";
+import { supabase } from "../lib/supabase";
+
+const html = String.raw;
+
+// Check if already logged in
+const {
+    data: { session },
+} = await supabase.auth.getSession();
+
+if (session) {
+    return Astro.redirect("/dashboard");
+}
+
+let errorMessage = "";
+
+if (Astro.request.method === "POST") {
+    try {
+        const formData = await Astro.request.formData();
+        const email = formData.get("email")?.toString();
+        const password = formData.get("password")?.toString();
+
+        if (!email || !password) {
+            errorMessage = "Por favor, completa todos los campos";
+        } else {
+            const { error } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
+
+            if (error) {
+                errorMessage =
+                    "Credenciales incorrectas. Por favor, intenta de nuevo.";
+            } else {
+                // Mostrar pantalla de carga antes de redirigir
+                return new Response(html`
+                    <!doctype html>
+                    <html lang="es">
+                        <head>
+                            <meta charset="UTF-8" />
+                            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                            <title>Cargando - SoftControl CRM</title>
+                            <link rel="preconnect" href="https://fonts.googleapis.com" />
+                            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+                            <link
+                                href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+                                rel="stylesheet"
+                            />
+                            <style>
+                                * {
+                                    font-family:
+                                        "Inter",
+                                        -apple-system,
+                                        BlinkMacSystemFont,
+                                        "Segoe UI",
+                                        sans-serif;
+                                }
+
+                                @keyframes spin {
+                                    from {
+                                        transform: rotate(0deg);
+                                    }
+                                    to {
+                                        transform: rotate(360deg);
+                                    }
+                                }
+
+                                @keyframes fadeOut {
+                                    0% {
+                                        opacity: 1;
+                                    }
+                                    90% {
+                                        opacity: 1;
+                                    }
+                                    100% {
+                                        opacity: 0;
+                                    }
+                                }
+
+                                body {
+                                    margin: 0;
+                                    padding: 0;
+                                    width: 100%;
+                                    height: 100vh;
+                                    background: #1e293b;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    animation: fadeOut 2.5s ease-in-out forwards;
+                                }
+
+                                .loading-container {
+                                    text-align: center;
+                                    display: flex;
+                                    flex-direction: column;
+                                    align-items: center;
+                                    gap: 2rem;
+                                }
+
+                                .logo {
+                                    width: 80px;
+                                    height: 80px;
+                                    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+                                    border-radius: 20px;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    box-shadow: 0 10px 30px rgba(59, 130, 246, 0.3);
+                                }
+
+                                .logo svg {
+                                    width: 48px;
+                                    height: 48px;
+                                    color: white;
+                                }
+
+                                .spinner {
+                                    width: 50px;
+                                    height: 50px;
+                                    border: 4px solid rgba(255, 255, 255, 0.3);
+                                    border-top: 4px solid #ffffff;
+                                    border-radius: 50%;
+                                    animation: spin 1s linear infinite;
+                                }
+
+                                .loading-text {
+                                    font-size: 18px;
+                                    color: #ffffff;
+                                    font-weight: 500;
+                                    margin-top: 1rem;
+                                }
+                            </style>
+                            <script>
+                                // Redirigir después de 2 segundos
+                                setTimeout(() => {
+                                    window.location.href = "/dashboard";
+                                }, 2000);
+                            </script>
+                        </head>
+                        <body>
+                            <div class="loading-container">
+                                <div class="logo">
+                                    <svg
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2.5"
+                                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                                        ></path>
+                                    </svg>
+                                </div>
+                                <div class="spinner"></div>
+                                <p class="loading-text">Cargando SoftControl CRM...</p>
+                            </div>
+                        </body>
+                    </html>
+                `, { status: 200, headers: { "Content-Type": "text/html" } });
+            }
+        }
+    } catch (error) {
+        errorMessage = "Error al iniciar sesión. Por favor, intenta de nuevo.";
+    }
+}
+---
+
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Login - SoftControl CRM</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            * {
+                font-family:
+                    "Inter",
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    "Segoe UI",
+                    sans-serif;
+            }
+        </style>
+        <script is:inline>
+            // Aplicar modo oscuro basado en localStorage o preferencia del sistema
+            const isDark = localStorage.getItem("darkMode") === "true" || 
+                          (!localStorage.getItem("darkMode") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+            
+            if (isDark) {
+                document.documentElement.classList.add("dark");
+            }
+
+            // Toggle para mostrar/ocultar contraseña
+            function togglePasswordVisibility() {
+                const passwordInput = document.getElementById("password");
+                const eyeIcon = document.getElementById("eyeIcon");
+                
+                if (passwordInput.type === "password") {
+                    passwordInput.type = "text";
+                    // Cambiar color a azul
+                    eyeIcon.style.color = "#3b82f6";
+                } else {
+                    passwordInput.type = "password";
+                    // Cambiar color a gris
+                    eyeIcon.style.color = "currentColor";
+                }
+            }
+        </script>
+    </head>
+    <body class="min-h-screen bg-white dark:bg-gray-900 transition-colors duration-200">
+        <div class="flex min-h-screen">
+            <!-- Left Column - Brand Section (Hidden on mobile) - 30% -->
+            <div
+                class="hidden lg:flex lg:w-[30%] bg-white dark:bg-gray-800 items-center justify-center p-10 border-r border-gray-200 dark:border-gray-700"
+            >
+                <div class="max-w-sm">
+                    <!-- Logo -->
+                    <div class="mb-6">
+                        <div
+                            class="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg mb-5"
+                        >
+                            <svg
+                                class="w-8 h-8 text-white"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2.5"
+                                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                                ></path>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Title -->
+                    <h1
+                        class="text-4xl font-bold text-gray-900 dark:text-white mb-3 leading-tight"
+                    >
+                        SoftControl
+                    </h1>
+
+                    <!-- Subtitle -->
+                    <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-4">
+                        Sistema de Gestión CRM
+                    </h2>
+
+                    <!-- Description -->
+                    <p class="text-base text-gray-600 dark:text-gray-400 leading-relaxed" id="brand-description">
+                        Control total de tus clientes y licencias
+                    </p>
+
+                    <!-- Decorative element -->
+                    <div class="mt-10 flex items-center space-x-2">
+                        <div
+                            class="h-1 w-10 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full"
+                        >
+                        </div>
+                        <div class="h-1 w-6 bg-blue-300 rounded-full"></div>
+                        <div class="h-1 w-3 bg-blue-200 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column - Login Form - 70% -->
+            <div
+                class="w-full lg:w-[70%] bg-[#1e293b] flex items-center justify-center p-6 lg:p-12 relative"
+            >
+
+                <div class="w-full max-w-md">
+                    <!-- Mobile Logo (Visible only on mobile) -->
+                    <div class="lg:hidden text-center mb-8">
+                        <div
+                            class="inline-flex items-center justify-center w-16 h-16 bg-white dark:bg-gray-700 rounded-2xl shadow-lg mb-4"
+                        >
+                            <svg
+                                class="w-10 h-10 text-blue-600 dark:text-blue-400"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2.5"
+                                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                                ></path>
+                            </svg>
+                        </div>
+                        <h1 class="text-3xl font-bold text-white dark:text-white mb-2">
+                            SoftControl
+                        </h1>
+                        <p class="text-blue-100 dark:text-gray-400 text-sm">
+                            Sistema de Gestión CRM
+                        </p>
+                    </div>
+
+                    <!-- Login Card -->
+                    <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl dark:shadow-2xl dark:shadow-gray-900/50 p-8 lg:p-10">
+                        <div class="mb-8">
+                            <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                                Iniciar Sesión
+                            </h2>
+                            <p class="text-gray-600 dark:text-gray-400 text-sm">
+                                Ingresa tus credenciales para continuar
+                            </p>
+                        </div>
+
+                        {
+                            errorMessage && (
+                                <div class="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 dark:border-red-600 rounded-lg">
+                                    <div class="flex items-center">
+                                        <svg
+                                            class="w-5 h-5 text-red-500 dark:text-red-400 mr-2 flex-shrink-0"
+                                            fill="currentColor"
+                                            viewBox="0 0 20 20"
+                                        >
+                                            <path
+                                                fill-rule="evenodd"
+                                                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                                                clip-rule="evenodd"
+                                            />
+                                        </svg>
+                                        <p class="text-sm text-red-700 dark:text-red-300 font-medium">
+                                            {errorMessage}
+                                        </p>
+                                    </div>
+                                </div>
+                            )
+                        }
+
+                        <form method="POST" class="space-y-5">
+                            <!-- Email Field -->
+                            <div>
+                                <label
+                                    for="email"
+                                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                                >
+                                    Correo Electrónico
+                                </label>
+                                <div class="relative">
+                                    <div
+                                        class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"
+                                    >
+                                        <svg
+                                            class="h-5 w-5 text-gray-400 dark:text-gray-500"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <input
+                                        type="email"
+                                        id="email"
+                                        name="email"
+                                        required
+                                        class="w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                        placeholder="usuario@softcontrol.com"
+                                        autocomplete="email"
+                                    />
+                                </div>
+                            </div>
+
+                            <!-- Password Field -->
+                            <div>
+                                <label
+                                    for="password"
+                                    class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                                >
+                                    Contraseña
+                                </label>
+                                <div class="relative">
+                                    <div
+                                        class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"
+                                    >
+                                        <svg
+                                            class="h-5 w-5 text-gray-400 dark:text-gray-500"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                                            ></path>
+                                        </svg>
+                                    </div>
+                                    <input
+                                        type="password"
+                                        id="password"
+                                        name="password"
+                                        required
+                                        class="w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-blue-500 dark:focus:border-blue-400 outline-none transition-all duration-200 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                                        placeholder="••••••••"
+                                        autocomplete="current-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                                        onclick="togglePasswordVisibility()"
+                                    >
+                                        <svg
+                                            id="eyeIcon"
+                                            class="h-5 w-5 transition-colors"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                            ></path>
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                            ></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <button
+                                type="submit"
+                                class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 dark:from-blue-600 dark:to-blue-700 dark:hover:from-blue-700 dark:hover:to-blue-800 text-white font-semibold py-3.5 rounded-xl shadow-lg hover:shadow-xl dark:shadow-lg dark:shadow-blue-900/30 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center space-x-2 mt-6"
+                            >
+                                <span>Iniciar Sesión</span>
+                                <svg
+                                    class="w-5 h-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                                </svg>
+                            </button>
+                        </form>
+
+                        <!-- Footer Text -->
+                        <div class="mt-6 text-center">
+                            <p class="text-sm text-gray-600 dark:text-gray-400">
+                                ¿No tienes cuenta?
+                                <span
+                                    class="text-blue-600 dark:text-blue-400 font-semibold cursor-pointer hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                                >
+                                    Contacta con el administrador
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Copyright (Mobile) -->
+                    <div class="lg:hidden text-center mt-6">
+                        <p class="text-sm text-white/90 dark:text-gray-400">
+                            © 2024 SoftControl CRM
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        </script>
+    </body>
+</html>
